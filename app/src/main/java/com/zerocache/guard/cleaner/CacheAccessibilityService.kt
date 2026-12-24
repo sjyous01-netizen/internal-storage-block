@@ -355,7 +355,7 @@ class CacheAccessibilityService : AccessibilityService() {
         if (!windowHasCacheWord) return
         val okNode = findAll(
             root,
-            { nodeTextOrDesc(it).lowercase(Locale.ROOT) in setOf("ok", "confirm", "clear", "delete", "yes", "done") && !isForbidden(it) },
+            { nodeTextOrDesc(it).lowercase(Locale.ROOT) in CONFIRM_BUTTON_LABELS && !isForbidden(it) },
             limit = 1
         ).firstOrNull() ?: return
         Log.i(TAG, "confirming cache-clear dialog")
@@ -719,7 +719,7 @@ class CacheAccessibilityService : AccessibilityService() {
             "reset_app", "factory_reset", "delete_app", "erase"
         )
 
-        val setOf("ok", "confirm", "clear", "delete", "yes", "done") = setOf(
+        val CONFIRM_BUTTON_LABELS = setOf(
             "ok", "okay", "confirm", "yes", "确定", "確定", "はい", "예", "да",
             "si", "sí", "oui", "tamam", "हाँ", "हां", "đồng ý", "ตกลง"
         )
