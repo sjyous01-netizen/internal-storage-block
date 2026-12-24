@@ -2,6 +2,8 @@ package com.zerocache.guard.cleaner
 
 import android.content.ComponentName
 import android.content.Context
+import android.content.ServiceConnection
+import android.content.pm.PackageManager
 import android.os.IBinder
 import android.util.Log
 import com.zerocache.guard.BuildConfig
@@ -56,14 +58,13 @@ class ShizukuCacheCleaner(private val context: Context) {
     private var bound = false
 
     private val userServiceArgs: Shizuku.UserServiceArgs =
-        Shizuku.UserServiceArgs.Builder(
+        Shizuku.UserServiceArgs(
             ComponentName(context, PrivilegedCacheService::class.java)
         )
             .daemon(false)
             .processNameSuffix("cache")
             .debuggable(BuildConfig.DEBUG)
             .version(PrivilegedCacheService.VERSION)
-            .build()
 
     private val binderReceivedListener = Shizuku.OnBinderReceivedListener {
         Log.i(TAG, "Shizuku binder received")
@@ -91,8 +92,8 @@ class ShizukuCacheCleaner(private val context: Context) {
         Shizuku.OnRequestPermissionResultListener { requestCode, grantResult ->
             Log.i(TAG, "Shizuku permission result: request=$requestCode grant=$grantResult")
             _state.value = _state.value.copy(
-                permissionGranted = grantResult == Shizuku.PERMISSION_GRANTED,
-                lastError = if (grantResult == Shizuku.PERMISSION_GRANTED) {
+                permissionGranted = grantResult == PackageManager.PERMISSION_GRANTED,
+                lastError = if (grantResult == PackageManager.PERMISSION_GRANTED) {
                     null
                 } else {
                     "Shizuku permission denied by user"
@@ -100,7 +101,7 @@ class ShizukuCacheCleaner(private val context: Context) {
             )
         }
 
-    private val userServiceListener = object : Shizuku.UserServiceRequestListener {
+    private val userServiceListener = object : ServiceConnection {
         override fun onServiceConnected(componentName: ComponentName, binder: IBinder) {
             Log.i(TAG, "user service connected: $componentName")
             userService = IPrivilegedCacheService.Stub.asInterface(binder)
@@ -122,16 +123,6 @@ class ShizukuCacheCleaner(private val context: Context) {
             bound = false
             _state.value = _state.value.copy(userServiceBound = false)
         }
-
-        override fun onServiceDead(componentName: ComponentName) {
-            Log.w(TAG, "user service dead: $componentName")
-            userService = null
-            bound = false
-            _state.value = _state.value.copy(
-                userServiceBound = false,
-                lastError = "Privileged service process died"
-            )
-        }
     }
 
     init {
@@ -145,7 +136,7 @@ class ShizukuCacheCleaner(private val context: Context) {
 
     private fun shizukuPermissionGranted(): Boolean =
         try {
-            Shizuku.checkSelfPermission() == Shizuku.PERMISSION_GRANTED
+            Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED
         } catch (t: Throwable) {
             false
         }

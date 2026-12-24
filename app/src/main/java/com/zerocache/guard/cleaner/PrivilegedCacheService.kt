@@ -147,14 +147,14 @@ class PrivilegedCacheService : IPrivilegedCacheService.Stub {
             }
             val finished = process.waitFor(timeoutSeconds, java.util.concurrent.TimeUnit.SECONDS)
             if (!finished) {
-                process.destroyForcibly()
+                process.destroy()
                 ExecResult(EXIT_TIMEOUT, "TIMEOUT after ${timeoutSeconds}s: ${command.joinToString(" ")}")
             } else {
                 ExecResult(process.exitValue(), output.toString().trim())
             }
         } catch (t: Throwable) {
             try {
-                process?.destroyForcibly()
+                process?.destroy()
             } catch (_: Exception) {
             }
             ExecResult(EXIT_SPAWN_FAILURE, "SPAWN_FAILURE: ${t.javaClass.simpleName}: ${t.message}")
