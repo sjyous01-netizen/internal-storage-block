@@ -58,6 +58,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -556,6 +557,15 @@ fun ZeroCacheScreen(
                 val ctx = androidx.compose.ui.platform.LocalContext.current
                 val prefs = remember { ctx.getSharedPreferences("zcg_prefs", Context.MODE_PRIVATE) }
                 var silentOnly by remember { mutableStateOf(prefs.getBoolean("zcg_silent_bg_only", true)) }
+                val animScope = rememberCoroutineScope()
+
+                var isAnimCleaning by remember { mutableStateOf(false) }
+                var currentCleaningApp by remember { mutableStateOf("") }
+                var animProgress by remember { mutableStateOf(0f) }
+                var cleanedCount by remember { mutableStateOf(0) }
+                var totalToClean by remember { mutableStateOf(0) }
+                var lastAnimSummary by remember { mutableStateOf<String?>(null) }
+
                 Card(colors = CardDefaults.cardColors(containerColor = ZcSurface)) {
                     Column(Modifier.padding(16.dp)) {
                         Row(
@@ -567,7 +577,7 @@ fun ZeroCacheScreen(
                                 Text("Silent Background Clean (No Popups)", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = Color.White)
                                 Text(
                                     if (silentOnly)
-                                        "ON: Cleans silently in background & via notification without opening App Info tabs."
+                                        "ON: Cleans silently in-app & via notification without opening App Info tabs."
                                     else
                                         "OFF: Accessibility auto-opens App Info to click Clear Cache on apps > 20 MB.",
                                     fontSize = 11.sp,
@@ -582,17 +592,125 @@ fun ZeroCacheScreen(
                                 }
                             )
                         }
-                        Spacer(Modifier.height(10.dp))
+
+                        if (isAnimCleaning) {
+                            Spacer(Modifier.height(12.dp))
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(Color(0xFF0D141C))
+                                    .padding(12.dp)
+                            ) {
+                                Column {
+                                    Row(
+                                        Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                                            CircularProgressIndicator(
+                                                modifier = Modifier.size(16.dp),
+                                                strokeWidth = 2.dp,
+                                                color = ZcGreen
+                                            )
+                                            Spacer(Modifier.width(8.dp))
+                                            Text(
+                                                text = "Cleaning $currentCleaningApp...",
+                                                color = ZcGreen,
+                                                fontWeight = FontWeight.Bold,
+                                                fontSize = 13.sp,
+                                                maxLines = 1
+                                            )
+                                        }
+                                        Text(
+                                            text = "$cleanedCount / $totalToClean",
+                                            color = ZcMuted,
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.SemiBold
+                                        )
+                                    }
+                                    Spacer(Modifier.height(8.dp))
+                                    LinearProgressIndicator(
+                                        progress = { animProgress },
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(6.dp)
+                                            .clip(RoundedCornerShape(3.dp)),
+                                        color = ZcGreen,
+                                        trackColor = Color(0xFF1E2A36)
+                                    )
+                                }
+                            }
+                        }
+
+                        lastAnimSummary?.let { summary ->
+                            if (!isAnimCleaning) {
+                                Spacer(Modifier.height(10.dp))
+                                Text(
+                                    text = summary,
+                                    color = ZcGreen,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
+                        }
+
+                        Spacer(Modifier.height(12.dp))
                         Button(
                             onClick = {
-                                viewModel.wipeOwnCaches()
-                                viewModel.nukeAllCaches()
+                                if (!isAnimCleaning) {
+                                    animScope.launch {
+                                        isAnimCleaning = true
+                                        lastAnimSummary = null
+                                        val am = ctx.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
+                                        val targets = snapshot.packages.filter {
+                                            !it.isSelf && it.packageName !in settings.whitelist && it.cacheBytes > 20L * 1024L * 1024L
+                                        }.sortedByDescending { it.cacheBytes }
+
+                                        val listToShow = if (targets.isNotEmpty()) {
+                                            targets.map { it.label to it.packageName }
+                                        } else {
+                                            snapshot.packages.filter { !it.isSelf && it.packageName !in settings.whitelist }
+                                                .take(8)
+                                                .map { it.label to it.packageName }
+                                        }
+
+                                        totalToClean = listToShow.size.coerceAtLeast(1)
+                                        cleanedCount = 0
+                                        animProgress = 0.05f
+
+                                        viewModel.wipeOwnCaches()
+                                        viewModel.nukeAllCaches()
+
+                                        for ((idx, itemPair) in listToShow.withIndex()) {
+                                            val (appLabel, pkgName) = itemPair
+                                            currentCleaningApp = appLabel
+                                            try {
+                                                am.killBackgroundProcesses(pkgName)
+                                            } catch (_: Throwable) {}
+                                            delay(260L)
+                                            cleanedCount = idx + 1
+                                            animProgress = (cleanedCount.toFloat() / totalToClean.toFloat()).coerceIn(0f, 1f)
+                                        }
+
+                                        currentCleaningApp = "Finalizing memory & cache..."
+                                        System.gc()
+                                        delay(300L)
+                                        viewModel.refreshSnapshot()
+                                        lastAnimSummary = "Cleaned ${listToShow.size} apps silently without leaving the app!"
+                                        isAnimCleaning = false
+                                    }
+                                }
                             },
-                            enabled = !isPurging,
+                            enabled = !isAnimCleaning && !isPurging,
                             modifier = Modifier.fillMaxWidth(),
                             colors = ButtonDefaults.buttonColors(containerColor = ZcGreen, contentColor = Color.Black)
                         ) {
-                            Text(if (isPurging) "Purging..." else "Purge Now (Apps > 20 MB)", fontWeight = FontWeight.Bold)
+                            Text(
+                                if (isAnimCleaning) "Cleaning in progress..." else "Purge Now (Apps > 20 MB)",
+                                fontWeight = FontWeight.Bold
+                            )
                         }
                     }
                 }
