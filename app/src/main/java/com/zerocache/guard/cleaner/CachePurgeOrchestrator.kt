@@ -191,7 +191,7 @@ class CachePurgeOrchestrator(
     }
 
     private fun postEngineMissingNotification() {
-// disabled popup:         val launchIntent = context.packageManager.getLaunchIntentForPackage(context.packageName)
+        val launchIntent = context.packageManager.getLaunchIntentForPackage(context.packageName)
         val contentIntent = launchIntent?.let {
             PendingIntent.getActivity(
                 context, 2001, it,
