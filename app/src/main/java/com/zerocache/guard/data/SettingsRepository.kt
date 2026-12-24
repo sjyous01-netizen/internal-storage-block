@@ -40,11 +40,11 @@ data class GuardSettings(
         const val GB = 1024L * 1024L * 1024L
 
         const val DEFAULT_MIN_FREE_BYTES = 4L * GB          // Module 4: 4 GB
-        const val DEFAULT_CACHE_SPIKE_BYTES = 500L * MB     // Module 4: 500 MB
+        const val DEFAULT_CACHE_SPIKE_BYTES = 20L * MB     // Module 4: 500 MB
         const val DEFAULT_RAM_BUDGET_BYTES = 32 * (1024 * 1024) // Module 1: 32 MB
         const val MIN_RAM_BUDGET_BYTES = 16 * (1024 * 1024) // Module 1: 16 MB floor
         const val MAX_RAM_BUDGET_BYTES = 64 * (1024 * 1024) // Module 1: 64 MB ceiling
-        const val DEFAULT_POLL_SECONDS = 30                 // Module 4: 15-60 s window
+        const val DEFAULT_POLL_SECONDS = 300                 // Module 4: 15-60 s window
 
         // Public Mux HLS test stream (Big Buck Bunny, multi-bitrate).
         const val DEFAULT_TEST_STREAM = "https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8"
@@ -75,11 +75,11 @@ class SettingsRepository(private val context: Context) {
         .map { p ->
             GuardSettings(
                 minFreeBytes = (p[Keys.MIN_FREE_GB] ?: 4).coerceIn(1, 512) * GuardSettings.GB,
-                cacheSpikeBytes = (p[Keys.CACHE_SPIKE_MB] ?: 500).coerceIn(50, 100_000) * GuardSettings.MB,
+                cacheSpikeBytes = (p[Keys.CACHE_SPIKE_MB] ?: 20).coerceIn(20, 1024) * GuardSettings.MB,
                 ramBudgetBytes = (p[Keys.RAM_BUDGET_MB] ?: 32)
                     .coerceIn(16, 64) * 1024 * 1024,
                 autoPurgeEnabled = p[Keys.AUTO_PURGE] ?: true,
-                watchdogPollSeconds = (p[Keys.POLL_SECONDS] ?: 30).coerceIn(15, 60),
+                watchdogPollSeconds = (p[Keys.POLL_SECONDS] ?: 300).coerceIn(15, 300),
                 testStreamUrl = p[Keys.TEST_STREAM_URL] ?: GuardSettings.DEFAULT_TEST_STREAM,
                 thumbnailUrl = p[Keys.THUMBNAIL_URL] ?: "",
                 whitelist = p[Keys.WHITELIST] ?: emptySet()
@@ -96,7 +96,7 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun setCacheSpikeMb(mb: Int) {
         context.zerocacheDataStore.edit {
-            it[Keys.CACHE_SPIKE_MB] = mb.coerceIn(50, 100_000)
+            it[Keys.CACHE_SPIKE_MB] = mb.coerceIn(20, 1024)
         }
     }
 
@@ -112,7 +112,7 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun setWatchdogPollSeconds(seconds: Int) {
         context.zerocacheDataStore.edit {
-            it[Keys.POLL_SECONDS] = seconds.coerceIn(15, 60)
+            it[Keys.POLL_SECONDS] = seconds.coerceIn(15, 300)
         }
     }
 

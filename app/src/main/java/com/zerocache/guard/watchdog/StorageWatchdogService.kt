@@ -84,7 +84,17 @@ class StorageWatchdogService : android.app.Service() {
         Log.i(TAG, "watchdog created")
     }
 
-    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+    
+        if (intent?.action == "com.zerocache.guard.ACTION_PURGE_NOW_NOTI") {
+            val am = getSystemService(android.content.Context.ACTIVITY_SERVICE) as android.app.ActivityManager
+            for (appInfo in packageManager.getInstalledApplications(0)) {
+                if (appInfo.packageName != packageName &&
+                    (appInfo.flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM) == 0) {
+                    try { am.killBackgroundProcesses(appInfo.packageName) } catch (_: Throwable) {}
+                }
+            }
+            com.zerocache.guard.core.CacheWiper.wipeAppCaches(this, "noti_purge_now")
+        }
         when (intent?.action) {
             ACTION_STOP -> {
                 stopSelf()
@@ -129,7 +139,7 @@ class StorageWatchdogService : android.app.Service() {
                         container.purgeOrchestrator.purge(PurgeReason.CACHE_SPIKE)
                     }
 
-                    delay(s.watchdogPollSeconds.coerceIn(15, 60) * 1_000L)
+                    delay(s.watchdogPollSeconds.coerceIn(15, 300) * 1_000L)
                 } catch (e: CancellationException) {
                     throw e
                 } catch (t: Throwable) {
@@ -159,6 +169,18 @@ class StorageWatchdogService : android.app.Service() {
             .setContentTitle(title)
             .setContentText(text)
             .setOngoing(true)
+            .addAction(
+                android.R.drawable.ic_menu_delete,
+                "Purge Now",
+                android.app.PendingIntent.getService(
+                    this,
+                    9091,
+                    android.content.Intent(this, StorageWatchdogService::class.java).apply {
+                        action = "com.zerocache.guard.ACTION_PURGE_NOW_NOTI"
+                    },
+                    android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE
+                )
+            )
             .setOnlyAlertOnce(true)
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .setCategory(NotificationCompat.CATEGORY_SERVICE)

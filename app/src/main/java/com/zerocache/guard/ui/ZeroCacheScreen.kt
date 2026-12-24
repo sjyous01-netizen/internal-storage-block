@@ -494,7 +494,7 @@ fun ZeroCacheScreen(
                     val before = ActivityManager.MemoryInfo().also { am.getMemoryInfo(it) }.availMem
                     val pkgs = ctx.packageManager.getInstalledApplications(0)
                     var killed = 0
-                    for (appInfo in pkgs) {
+                    repeat(3) { for (appInfo in pkgs) {
                         val pkg = appInfo.packageName
                         if (pkg != ctx.packageName && pkg !in settings.whitelist &&
                             (appInfo.flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM) == 0) {
@@ -504,6 +504,7 @@ fun ZeroCacheScreen(
                             } catch (_: Throwable) {}
                         }
                     }
+                    } // end 3-pass trim
                     viewModel.wipeOwnCaches()
                     System.gc()
                     val after = ActivityManager.MemoryInfo().also { am.getMemoryInfo(it) }.availMem
@@ -518,7 +519,7 @@ fun ZeroCacheScreen(
                     val before = ActivityManager.MemoryInfo().also { am.getMemoryInfo(it) }.availMem
                     val pkgs = ctx.packageManager.getInstalledApplications(0)
                     var killed = 0
-                    for (appInfo in pkgs) {
+                    repeat(3) { for (appInfo in pkgs) {
                         val pkg = appInfo.packageName
                         if (pkg != ctx.packageName && pkg !in settings.whitelist) {
                             try {
@@ -527,6 +528,7 @@ fun ZeroCacheScreen(
                             } catch (_: Throwable) {}
                         }
                     }
+                    } // end 3-pass trim
                     viewModel.wipeOwnCaches()
                     viewModel.nukeAllCaches()
                     System.gc()
@@ -550,6 +552,52 @@ fun ZeroCacheScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             item { StorageOverviewCard(snapshot = snapshot) }
+            item {
+                val ctx = androidx.compose.ui.platform.LocalContext.current
+                val prefs = remember { ctx.getSharedPreferences("zcg_prefs", Context.MODE_PRIVATE) }
+                var silentOnly by remember { mutableStateOf(prefs.getBoolean("zcg_silent_bg_only", true)) }
+                Card(colors = CardDefaults.cardColors(containerColor = ZcSurface)) {
+                    Column(Modifier.padding(16.dp)) {
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(Modifier.weight(1f).padding(end = 8.dp)) {
+                                Text("Silent Background Clean (No Popups)", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = Color.White)
+                                Text(
+                                    if (silentOnly)
+                                        "ON: Cleans silently via notification & RAM/Shizuku without opening App Info tabs."
+                                    else
+                                        "OFF: Accessibility auto-opens App Info to click Clear Cache on apps > 20 MB.",
+                                    fontSize = 11.sp,
+                                    color = ZcMuted
+                                )
+                            }
+                            Switch(
+                                checked = silentOnly,
+                                onCheckedChange = { checked ->
+                                    silentOnly = checked
+                                    prefs.edit().putBoolean("zcg_silent_bg_only", checked).apply()
+                                }
+                            )
+                        }
+                        Spacer(Modifier.height(10.dp))
+                        Button(
+                            onClick = {
+                                } // end 3-pass trim
+                    viewModel.wipeOwnCaches()
+                                viewModel.nukeAllCaches()
+                            },
+                            enabled = !isPurging,
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = ButtonDefaults.buttonColors(containerColor = ZcGreen, contentColor = Color.Black)
+                        ) {
+                            Text(if (isPurging) "Purging..." else "Purge Now (Apps > 20 MB)", fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+            }
             item {
                 NukeCard(
                     isPurging = isPurging,
@@ -812,7 +860,7 @@ private fun WatchdogCard(
                 onValueChange = { v ->
                     onPollSecondsChange((v / 5f).roundToInt() * 5)
                 },
-                valueRange = 15f..60f,
+                valueRange = 15f..300f,
                 steps = 8
             )
 
