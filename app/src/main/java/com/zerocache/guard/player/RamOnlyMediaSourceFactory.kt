@@ -175,7 +175,7 @@ private class RamRingBuffer(
                         slab.position(inSlab)
                         val savedLimit = dst.limit()
                         dst.limit(dst.position() + len)
-                        slab.get(dst)
+                        dst.put(slab)
                         dst.limit(savedLimit)
                         readPos += len
                         result += len
@@ -373,7 +373,7 @@ private class RamOnlyDataSource(
     private var uri: Uri? = null
     private var responseHeaders: Map<String, List<String>> = emptyMap()
 
-    private var bytesRemainingForSpec: Long = C.LENGTH_UNSET
+    private var bytesRemainingForSpec: Long = C.LENGTH_UNSET.toLong()
     private var httpStatus = 0
     private var responseContentLength = -1L
     private var rangeHonored = false
@@ -462,12 +462,12 @@ private class RamOnlyDataSource(
         openError?.let { throw it }
 
         bytesRemainingForSpec = when {
-            dataSpec.length != C.LENGTH_UNSET -> dataSpec.length
+            dataSpec.length != C.LENGTH_UNSET.toLong() -> dataSpec.length
             responseContentLength > 0 -> {
                 if (rangeHonored) responseContentLength
                 else (responseContentLength - dataSpec.position).coerceAtLeast(0L)
             }
-            else -> C.LENGTH_UNSET
+            else -> C.LENGTH_UNSET.toLong()
         }
         return bytesRemainingForSpec
     }
@@ -486,7 +486,7 @@ private class RamOnlyDataSource(
             return C.RESULT_END_OF_INPUT
         }
         if (n > 0) {
-            if (bytesRemainingForSpec != C.LENGTH_UNSET) {
+            if (bytesRemainingForSpec != C.LENGTH_UNSET.toLong()) {
                 bytesRemainingForSpec -= n
             }
             bytesTransferred(n)
@@ -552,7 +552,7 @@ private class RamOnlyDataSource(
                 setRequestProperty("Connection", "close")
                 for ((k, v) in spec.httpRequestHeaders) setRequestProperty(k, v)
                 if (spec.position > 0L) {
-                    val end = if (spec.length != C.LENGTH_UNSET) {
+                    val end = if (spec.length != C.LENGTH_UNSET.toLong()) {
                         (spec.position + spec.length - 1L).toString()
                     } else {
                         ""
@@ -590,7 +590,7 @@ private class RamOnlyDataSource(
 
         try {
             var skipBytes = if (spec.position > 0L && !rangeHonored) spec.position else 0L
-            var remaining = if (spec.length != C.LENGTH_UNSET) spec.length else C.LENGTH_UNSET
+            var remaining = if (spec.length != C.LENGTH_UNSET.toLong()) spec.length else C.LENGTH_UNSET.toLong()
             val buf = ByteArray(PUMP_CHUNK_BYTES)
 
             if (skipBytes > 0L) {
@@ -603,14 +603,14 @@ private class RamOnlyDataSource(
 
             while (true) {
                 if (remaining == 0L) break
-                val want = if (remaining == C.LENGTH_UNSET) {
+                val want = if (remaining == C.LENGTH_UNSET.toLong()) {
                     buf.size
                 } else {
                     minOf(buf.size.toLong(), remaining).toInt()
                 }
                 val n = input!!.read(buf, 0, want)
                 if (n < 0) break
-                if (remaining != C.LENGTH_UNSET) remaining -= n
+                if (remaining != C.LENGTH_UNSET.toLong()) remaining -= n
                 var off = 0
                 while (off < n) {
                     val w = target.write(ByteBuffer.wrap(buf, off, n - off))
@@ -731,7 +731,7 @@ class RamOnlyDataSourceFactory(
 class RamBudgetLoadControl(ramBudgetBytes: Int) : DefaultLoadControl(
     /* allocator = */ DefaultAllocator(
         /* trimOnReset = */ false,
-        /* individualAllocationSize = */ DEFAULT_BUFFER_SEGMENT_SIZE
+        /* individualAllocationSize = */ C.DEFAULT_BUFFER_SEGMENT_SIZE
     ),
     /* minBufferMs = */ 10_000,
     /* maxBufferMs = */ 20_000,

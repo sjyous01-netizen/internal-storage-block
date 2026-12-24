@@ -33,7 +33,7 @@ data class GuardSettings(
 ) {
     val minFreeGb: Int get() = (minFreeBytes / GB).toInt()
     val cacheSpikeMb: Int get() = (cacheSpikeBytes / MB).toInt()
-    val ramBudgetMb: Int get() = ramBudgetBytes / MB
+    val ramBudgetMb: Int get() = ramBudgetBytes / MB.toInt()
 
     companion object {
         const val MB = 1024L * 1024L
@@ -112,7 +112,7 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun setWatchdogPollSeconds(seconds: Int) {
         context.zerocacheDataStore.edit {
-            it[Keys.WATCHDOG_POLL_SECONDS] = seconds.coerceIn(15, 60)
+            it[Keys.POLL_SECONDS] = seconds.coerceIn(15, 60)
         }
     }
 

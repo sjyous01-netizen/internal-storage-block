@@ -216,7 +216,7 @@ class ShizukuCacheCleaner(private val context: Context) {
     fun unbind() {
         if (!bound) return
         try {
-            Shizuku.unbindUserService(userServiceArgs, userServiceListener)
+            Shizuku.unbindUserService(userServiceArgs, userServiceListener, true)
         } catch (t: Throwable) {
             Log.w(TAG, "unbindUserService failed: ${t.message}")
         } finally {

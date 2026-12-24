@@ -132,7 +132,7 @@ class PrivilegedCacheService : IPrivilegedCacheService.Stub {
     private data class ExecResult(val exitCode: Int, val output: String)
 
     private fun runCommand(command: List<String>, timeoutSeconds: Long = 45L): ExecResult {
-        var process: Process? = null
+        var process: java.lang.Process? = null
         return try {
             process = ProcessBuilder(command)
                 .redirectErrorStream(true)

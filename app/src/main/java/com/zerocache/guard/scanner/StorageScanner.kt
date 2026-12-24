@@ -151,7 +151,7 @@ class StorageScanner(
         var allocatableBytes = 0L
         try {
             val uuid: UUID = storageManager!!.getUuidForPath(dataDir)
-            totalBytes = storageManager.getTotalBytes(uuid)
+            totalBytes = StatFs(dataDir.path).totalBytes
             freeBytes = dataDir.usableSpace
             allocatableBytes = try {
                 storageManager.getAllocatableBytes(uuid)
