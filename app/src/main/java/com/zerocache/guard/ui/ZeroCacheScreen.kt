@@ -3,6 +3,9 @@ package com.zerocache.guard.ui
 import kotlinx.coroutines.delay
 
 import android.content.Context
+import android.app.ActivityManager
+import androidx.compose.material3.Tab
+import androidx.compose.material3.TabRow
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Canvas
@@ -426,24 +429,117 @@ fun ZeroCacheScreen(
         }
     }
 
+    var selectedTab by rememberSaveable { mutableStateOf(0) }
+    var ramTick by remember { mutableStateOf(0) }
+    var ramStatusMsg by remember { mutableStateOf<String?>(null) }
+    var isRamCleaning by remember { mutableStateOf(false) }
+    var ramSearchQuery by rememberSaveable { mutableStateOf("") }
+
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = { Text("ZeroCache Guard", fontWeight = FontWeight.Bold) },
-                actions = {
-                    if (isScanning) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(22.dp).padding(end = 4.dp),
-                            strokeWidth = 2.dp
-                        )
+            Column {
+                TopAppBar(
+                    title = { Text("ZeroCache Guard", fontWeight = FontWeight.Bold) },
+                    actions = {
+                        if (isScanning || isRamCleaning) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(22.dp).padding(end = 4.dp),
+                                strokeWidth = 2.dp
+                            )
+                        }
+                        IconButton(onClick = {
+                            viewModel.refreshSnapshot()
+                            ramTick++
+                        }) {
+                            Icon(Icons.Filled.Refresh, contentDescription = "Rescan")
+                        }
                     }
-                    IconButton(onClick = viewModel::refreshSnapshot) {
-                        Icon(Icons.Filled.Refresh, contentDescription = "Rescan")
-                    }
+                )
+                TabRow(
+                    selectedTabIndex = selectedTab,
+                    containerColor = ZcSurface,
+                    contentColor = ZcGreen
+                ) {
+                    Tab(
+                        selected = selectedTab == 0,
+                        onClick = { selectedTab = 0 },
+                        text = { Text("Storage Guard", fontWeight = FontWeight.SemiBold) }
+                    )
+                    Tab(
+                        selected = selectedTab == 1,
+                        onClick = {
+                            selectedTab = 1
+                            ramTick++
+                        },
+                        text = { Text("RAM Cleaner", fontWeight = FontWeight.SemiBold) }
+                    )
                 }
-            )
+            }
         }
     ) { padding ->
+        if (selectedTab == 1) {
+            RamCleanerContent(
+                padding = padding,
+                ramTick = ramTick,
+                statusMsg = ramStatusMsg,
+                isCleaning = isRamCleaning,
+                searchQuery = ramSearchQuery,
+                onSearchChange = { ramSearchQuery = it },
+                packages = snapshot.packages,
+                whitelist = settings.whitelist,
+                onToggleWhitelist = viewModel::toggleWhitelist,
+                onNormalClean = { ctx ->
+                    isRamCleaning = true
+                    val am = ctx.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
+                    val before = ActivityManager.MemoryInfo().also { am.getMemoryInfo(it) }.availMem
+                    val pkgs = ctx.packageManager.getInstalledApplications(0)
+                    var killed = 0
+                    for (appInfo in pkgs) {
+                        val pkg = appInfo.packageName
+                        if (pkg != ctx.packageName && pkg !in settings.whitelist &&
+                            (appInfo.flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM) == 0) {
+                            try {
+                                am.killBackgroundProcesses(pkg)
+                                killed++
+                            } catch (_: Throwable) {}
+                        }
+                    }
+                    viewModel.wipeOwnCaches()
+                    System.gc()
+                    val after = ActivityManager.MemoryInfo().also { am.getMemoryInfo(it) }.availMem
+                    val freed = (after - before).coerceAtLeast(0L)
+                    ramStatusMsg = "Normal Clean: freed ${Format.bytes(freed)} ($killed background apps trimmed)"
+                    ramTick++
+                    isRamCleaning = false
+                },
+                onDeepClean = { ctx ->
+                    isRamCleaning = true
+                    val am = ctx.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
+                    val before = ActivityManager.MemoryInfo().also { am.getMemoryInfo(it) }.availMem
+                    val pkgs = ctx.packageManager.getInstalledApplications(0)
+                    var killed = 0
+                    for (appInfo in pkgs) {
+                        val pkg = appInfo.packageName
+                        if (pkg != ctx.packageName && pkg !in settings.whitelist) {
+                            try {
+                                am.killBackgroundProcesses(pkg)
+                                killed++
+                            } catch (_: Throwable) {}
+                        }
+                    }
+                    viewModel.wipeOwnCaches()
+                    viewModel.nukeAllCaches()
+                    System.gc()
+                    val after = ActivityManager.MemoryInfo().also { am.getMemoryInfo(it) }.availMem
+                    val freed = (after - before).coerceAtLeast(0L)
+                    ramStatusMsg = "Deep Clean: freed ${Format.bytes(freed)} + triggered deep cache purge ($killed processes)"
+                    ramTick++
+                    isRamCleaning = false
+                }
+            )
+            return@Scaffold
+        }
+
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
@@ -1068,6 +1164,175 @@ private fun AppRow(info: PackageCacheInfo, viewModel: ZeroCacheViewModel) {
                     checked = info.whitelisted,
                     onCheckedChange = { checked -> viewModel.toggleWhitelist(info.packageName, checked) }
                 )
+            }
+        }
+    }
+}
+
+
+// ---------------------------------------------------------------------------
+// RAM Cleaner Tab (Normal Clean + Deep Clean + Exceptions)
+// ---------------------------------------------------------------------------
+
+@Composable
+private fun RamCleanerContent(
+    padding: androidx.compose.foundation.layout.PaddingValues,
+    ramTick: Int,
+    statusMsg: String?,
+    isCleaning: Boolean,
+    searchQuery: String,
+    onSearchChange: (String) -> Unit,
+    packages: List<PackageCacheInfo>,
+    whitelist: Set<String>,
+    onToggleWhitelist: (String, Boolean) -> Unit,
+    onNormalClean: (Context) -> Unit,
+    onDeepClean: (Context) -> Unit
+) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val memInfo = remember(ramTick) {
+        val am = context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
+        ActivityManager.MemoryInfo().also { am.getMemoryInfo(it) }
+    }
+    val totalRam = memInfo.totalMem.coerceAtLeast(1L)
+    val availRam = memInfo.availMem.coerceAtLeast(0L)
+    val usedRam = (totalRam - availRam).coerceAtLeast(0L)
+    val usedFraction = (usedRam.toFloat() / totalRam.toFloat()).coerceIn(0f, 1f)
+
+    val filteredApps = remember(packages, searchQuery, whitelist) {
+        val base = if (searchQuery.isBlank()) {
+            packages
+        } else {
+            packages.filter {
+                it.label.contains(searchQuery, ignoreCase = true) ||
+                    it.packageName.contains(searchQuery, ignoreCase = true)
+            }
+        }
+        base.sortedWith(compareByDescending<PackageCacheInfo> { it.packageName in whitelist }.thenByDescending { it.cacheBytes })
+    }
+
+    LazyColumn(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background),
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(
+            start = 12.dp, end = 12.dp, top = padding.calculateTopPadding() + 8.dp, bottom = 32.dp
+        ),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        item {
+            Card(colors = CardDefaults.cardColors(containerColor = ZcSurface)) {
+                Column(Modifier.padding(16.dp)) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Text("Live RAM Usage", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = Color.White)
+                        Text(
+                            "${(usedFraction * 100).roundToInt()}% Used",
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 13.sp,
+                            color = if (usedFraction > 0.85f) ZcRed else if (usedFraction > 0.70f) ZcAmber else ZcGreen
+                        )
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    LinearProgressIndicator(
+                        progress = { usedFraction },
+                        modifier = Modifier.fillMaxWidth().height(10.dp).clip(RoundedCornerShape(5.dp)),
+                        color = if (usedFraction > 0.85f) ZcRed else if (usedFraction > 0.70f) ZcAmber else ZcGreen,
+                        trackColor = Color(0xFF1E2A36)
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text("Used: ${Format.bytes(usedRam)}", fontSize = 12.sp, color = ZcMuted)
+                        Text("Free: ${Format.bytes(availRam)}", fontSize = 12.sp, color = ZcGreen, fontWeight = FontWeight.SemiBold)
+                        Text("Total: ${Format.bytes(totalRam)}", fontSize = 12.sp, color = ZcMuted)
+                    }
+                }
+            }
+        }
+
+        item {
+            Card(colors = CardDefaults.cardColors(containerColor = ZcSurface)) {
+                Column(Modifier.padding(16.dp)) {
+                    Text("One-Click RAM Boost", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = Color.White)
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        "Normal Clean trims background cached processes safely. Deep Clean kills all non-protected apps & purges disk cache.",
+                        fontSize = 12.sp,
+                        color = ZcMuted
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Button(
+                            onClick = { onNormalClean(context) },
+                            enabled = !isCleaning,
+                            modifier = Modifier.weight(1f),
+                            colors = ButtonDefaults.buttonColors(containerColor = ZcGreen, contentColor = Color.Black)
+                        ) {
+                            Text("Normal Clean", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                        }
+                        Button(
+                            onClick = { onDeepClean(context) },
+                            enabled = !isCleaning,
+                            modifier = Modifier.weight(1f),
+                            colors = ButtonDefaults.buttonColors(containerColor = ZcRed, contentColor = Color.White)
+                        ) {
+                            Text("Deep Clean", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                        }
+                    }
+                    statusMsg?.let { msg ->
+                        Spacer(Modifier.height(10.dp))
+                        Text(msg, fontSize = 12.sp, color = ZcGreen, fontWeight = FontWeight.Medium)
+                    }
+                }
+            }
+        }
+
+        item {
+            Column {
+                Text(
+                    "RAM & Cache Exceptions (${whitelist.size} protected)",
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 14.sp,
+                    color = Color.White
+                )
+                Text(
+                    "Turn ON switch to protect an app from Normal/Deep RAM clean & auto cache purge.",
+                    fontSize = 11.sp,
+                    color = ZcMuted
+                )
+                Spacer(Modifier.height(8.dp))
+                SearchField(query = searchQuery, onQueryChange = onSearchChange)
+            }
+        }
+
+        items(filteredApps, key = { "ram_" + it.packageName }) { pkg ->
+            val isProtected = pkg.packageName in whitelist
+            Card(colors = CardDefaults.cardColors(containerColor = ZcSurface)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(Modifier.weight(1f).padding(end = 8.dp)) {
+                        Text(pkg.label, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = Color.White, maxLines = 1)
+                        Text(
+                            "${pkg.packageName} • Cache: ${Format.bytes(pkg.cacheBytes)}",
+                            fontSize = 11.sp,
+                            color = ZcMuted,
+                            maxLines = 1
+                        )
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            if (isProtected) "Protected" else "Cleanable",
+                            fontSize = 11.sp,
+                            color = if (isProtected) ZcGreen else ZcMuted,
+                            modifier = Modifier.padding(end = 6.dp)
+                        )
+                        Switch(
+                            checked = isProtected,
+                            onCheckedChange = { checked -> onToggleWhitelist(pkg.packageName, checked) }
+                        )
+                    }
+                }
             }
         }
     }
