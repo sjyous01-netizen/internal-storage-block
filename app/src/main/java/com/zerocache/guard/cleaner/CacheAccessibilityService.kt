@@ -251,7 +251,7 @@ class CacheAccessibilityService : AccessibilityService() {
             .setData(Uri.fromParts("package", pkg, null))
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
         try {
-            if (applicationContext.getSharedPreferences("zcg_prefs", android.content.Context.MODE_PRIVATE).getBoolean("zcg_silent_bg_only", true)) { android.util.Log.i("ZeroCacheAcc", "Silent mode ON: blocked App Info popup"); return }; startActivity(intent)
+            if (applicationContext.getSharedPreferences("zcg_prefs", android.content.Context.MODE_PRIVATE).getBoolean("zcg_silent_bg_only", true)) { android.util.Log.i("ZeroCacheAcc", "Silent mode ON: blocked App Info popup"); return }; if (true) { android.util.Log.i("ZeroCacheAcc", "Blocked external activity launch"); return }; startActivity(intent)
         } catch (t: Throwable) {
             Log.e(TAG, "cannot open details for $pkg: ${t.message}")
         }
