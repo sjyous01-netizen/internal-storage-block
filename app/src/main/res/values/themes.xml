@@ -2,7 +2,7 @@
 <resources>
     <!-- Compose draws everything; the framework theme only needs to be dark,
          borderless and avoid a white flash before the first frame. -->
-    <style name="Theme.ZeroCache" parent="android:Theme.Material.NoActionBar">
+    <style name="Theme.ZeroCache" parent="Theme.AppCompat.NoActionBar">
         <item name="android:windowBackground">@color/zc_background</item>
         <item name="android:statusBarColor">@color/zc_background</item>
         <item name="android:navigationBarColor">@color/zc_background</item>

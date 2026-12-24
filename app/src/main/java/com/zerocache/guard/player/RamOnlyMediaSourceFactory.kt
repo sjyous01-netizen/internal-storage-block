@@ -172,11 +172,10 @@ private class RamRingBuffer(
                         val inSlab = bufOffset % slabBytes
                         val slab = slabs[slabIdx] ?: throw IOException("RAM_BUFFER_RELEASED")
                         val len = minOf(chunk, slabBytes - inSlab)
-                        slab.position(inSlab)
-                        val savedLimit = dst.limit()
-                        dst.limit(dst.position() + len)
-                        dst.put(slab)
-                        dst.limit(savedLimit)
+                        val slabSlice = slab.duplicate()
+                        slabSlice.position(inSlab)
+                        slabSlice.limit(inSlab + len)
+                        dst.put(slabSlice)
                         readPos += len
                         result += len
                         chunk -= len
