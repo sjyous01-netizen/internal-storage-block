@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">ZeroCache Guard</string>
+
+    <string name="accessibility_service_label">ZeroCache Guard Cleaner</string>
+    <string name="accessibility_service_summary">Clears app caches automatically when Shizuku is unavailable</string>
+    <string name="accessibility_service_description">ZeroCache Guard uses this service ONLY to open each app\'s Storage screen and press the "Clear cache" button. It is hard-coded to never touch "Clear storage", "Clear data" or "Uninstall" controls, and it never reads screen content beyond button labels required to locate the cache button.</string>
+
+    <string name="notification_channel_watchdog">Storage watchdog</string>
+    <string name="notification_channel_watchdog_desc">Foreground status of the storage watchdog service</string>
+    <string name="notification_channel_clean">Cache cleaning progress</string>
+    <string name="notification_channel_clean_desc">Progress of automated cache cleaning runs</string>
+    <string name="notification_channel_alerts">Alerts</string>
+    <string name="notification_channel_alerts_desc">Threshold breaches and cleanup engine failures</string>
+</resources>

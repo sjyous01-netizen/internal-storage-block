@@ -1,0 +1,114 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <!-- Player + optional thumbnail preview -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+
+    <!-- Watchdog / progress notifications (runtime request on API 33+) -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
+    <!-- Foreground watchdog service.
+         dataSync is time-limited (6h) on Android 15, so the watchdog runs as
+         specialUse with a declared subtype; both permissions are declared so
+         the type can be flipped without a manifest permission change. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+
+    <!-- Per-package cache/data/app byte telemetry via StorageStatsManager -->
+    <uses-permission
+        android:name="android.permission.PACKAGE_USAGE_STATS"
+        tools:ignore="ProtectedPermissions" />
+
+    <!-- Enumerate every installed package so the cache leaderboards are complete.
+         (FOSS / sideloaded app; Play would reject this permission.) -->
+    <uses-permission
+        android:name="android.permission.QUERY_ALL_PACKAGES"
+        tools:ignore="QueryAllPackagesPermission" />
+
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+
+    <application
+        android:name=".ZeroCacheApp"
+        android:allowBackup="false"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:label="@string/app_name"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.ZeroCache">
+
+        <activity
+            android:name=".ui.MainActivity"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!-- Real-time storage watchdog (Module 4). -->
+        <service
+            android:name=".watchdog.StorageWatchdogService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <!-- Required on API 34+ when using foregroundServiceType="specialUse" -->
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="storage-watchdog-monitors-free-space-and-purges-app-caches-on-threshold-breach" />
+        </service>
+
+        <!-- Accessibility fallback cleanup engine (Module 3.2).
+             NOTE (Android 13+): sideloaded APKs must have "Restricted settings"
+             allowed per-app from App Info before this service can be enabled. -->
+        <service
+            android:name=".cleaner.CacheAccessibilityService"
+            android:exported="true"
+            android:label="@string/accessibility_service_label"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/accessibility_cache_config" />
+        </service>
+
+        <!-- Broadcast sink for notification STOP/CANCEL actions (always allowed,
+         unlike startService from a notification on Android 12+). -->
+        <receiver
+            android:name=".core.NotificationActionReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.zerocache.guard.action.CANCEL_ACCESSIBILITY" />
+                <action android:name="com.zerocache.guard.action.STOP_WATCHDOG" />
+            </intent-filter>
+        </receiver>
+
+        <!-- Shizuku binder provider (required by dev.rikka.shizuku:api). -->
+        <provider
+            android:name="rikka.shizuku.ShizukuProvider"
+            android:authorities="${applicationId}.shizuku"
+            android:multiprocess="false"
+            android:enabled="true"
+            android:exported="true"
+            android:permission="android.permission.INTERACT_ACROSS_USERS_FULL" />
+
+        <!-- WorkManager on-demand initialization: ZeroCacheApp implements
+             Configuration.Provider, so the default androidx.startup initializer
+             must be removed or getInstance() throws. -->
+        <provider
+            android:name="androidx.startup.InitializationProvider"
+            android:authorities="${applicationId}.androidx-startup"
+            android:exported="false"
+            tools:node="merge">
+            <meta-data
+                android:name="androidx.work.WorkManagerInitializer"
+                android:value="androidx.startup"
+                tools:node="remove" />
+        </provider>
+    </application>
+</manifest>

@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Accessibility configuration for the CacheAccessibilityService cleanup engine.
+
+  packageNames is intentionally NOT restricted: OEM variants host the "App info"
+  / "Storage" screens in different packages (AOSP + One UI + HyperOS:
+  com.android.settings; ColorOS/OxygenOS: com.android.settings + com.oplus.*
+  helpers; legacy MIUI sometimes com.miui.securitycenter). Restricting here would
+  blind the service on exactly the devices that need the fallback engine.
+  The service filters noise itself and only ever acts on nodes matching its
+  strict "Clear cache" lexicon while vetoing "Clear storage/data/uninstall".
+-->
+<accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
+    android:description="@string/accessibility_service_description"
+    android:summary="@string/accessibility_service_summary"
+    android:settingsActivity="com.zerocache.guard.ui.MainActivity"
+    android:accessibilityEventTypes="typeWindowStateChanged|typeWindowContentChanged"
+    android:accessibilityFeedbackType="feedbackGeneric"
+    android:accessibilityFlags="flagDefault|flagReportViewIds|flagIncludeNotImportantViews|flagRequestFilterKeyEvents"
+    android:canRetrieveWindowContent="true"
+    android:canRequestFilterKeyEvents="true"
+    android:notificationTimeout="150" />
