@@ -84,16 +84,22 @@ class StorageWatchdogService : android.app.Service() {
         Log.i(TAG, "watchdog created")
     }
 
-    
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == "com.zerocache.guard.ACTION_PURGE_NOW_NOTI") {
-            val am = getSystemService(android.content.Context.ACTIVITY_SERVICE) as android.app.ActivityManager
-            for (appInfo in packageManager.getInstalledApplications(0)) {
-                if (appInfo.packageName != packageName &&
-                    (appInfo.flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM) == 0) {
-                    try { am.killBackgroundProcesses(appInfo.packageName) } catch (_: Throwable) {}
-                }
+            scope.launch {
+                try {
+                    val am = getSystemService(Context.ACTIVITY_SERVICE) as android.app.ActivityManager
+                    for (appInfo in packageManager.getInstalledApplications(0)) {
+                        if (appInfo.packageName != packageName &&
+                            (appInfo.flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM) == 0) {
+                            try { am.killBackgroundProcesses(appInfo.packageName) } catch (_: Throwable) {}
+                        }
+                    }
+                    val container = (application as ZeroCacheApp).container
+                    container.purgeOrchestrator.purge(PurgeReason.MANUAL_NUKE)
+                } catch (_: Throwable) {}
             }
-            com.zerocache.guard.core.CacheWiper.wipeAppCaches(this, "noti_purge_now")
+            return START_STICKY
         }
         when (intent?.action) {
             ACTION_STOP -> {
@@ -134,8 +140,8 @@ class StorageWatchdogService : android.app.Service() {
                     if (free < s.minFreeBytes) {
                         Log.w(TAG, "free ${Format.bytes(free)} < threshold ${Format.bytes(s.minFreeBytes)}")
                         container.purgeOrchestrator.purge(PurgeReason.LOW_FREE_SPACE)
-                    } else if (selfCache > s.cacheSpikeBytes) {
-                        Log.w(TAG, "own cache ${Format.bytes(selfCache)} > spike ${Format.bytes(s.cacheSpikeBytes)}")
+                    } else if (selfCache > s.cacheSpikeBytes || snapshot.packages.any { !it.isSelf && it.packageName !in s.whitelist && it.cacheBytes > s.cacheSpikeBytes }) {
+                        Log.w(TAG, "cache spike > ${Format.bytes(s.cacheSpikeBytes)} detected")
                         container.purgeOrchestrator.purge(PurgeReason.CACHE_SPIKE)
                     }
 
@@ -172,13 +178,13 @@ class StorageWatchdogService : android.app.Service() {
             .addAction(
                 android.R.drawable.ic_menu_delete,
                 "Purge Now",
-                android.app.PendingIntent.getService(
+                PendingIntent.getService(
                     this,
                     9091,
-                    android.content.Intent(this, StorageWatchdogService::class.java).apply {
+                    Intent(this, StorageWatchdogService::class.java).apply {
                         action = "com.zerocache.guard.ACTION_PURGE_NOW_NOTI"
                     },
-                    android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
                 )
             )
             .setOnlyAlertOnce(true)

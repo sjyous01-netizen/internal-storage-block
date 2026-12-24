@@ -494,17 +494,18 @@ fun ZeroCacheScreen(
                     val before = ActivityManager.MemoryInfo().also { am.getMemoryInfo(it) }.availMem
                     val pkgs = ctx.packageManager.getInstalledApplications(0)
                     var killed = 0
-                    repeat(3) { for (appInfo in pkgs) {
-                        val pkg = appInfo.packageName
-                        if (pkg != ctx.packageName && pkg !in settings.whitelist &&
-                            (appInfo.flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM) == 0) {
-                            try {
-                                am.killBackgroundProcesses(pkg)
-                                killed++
-                            } catch (_: Throwable) {}
+                    repeat(3) {
+                        for (appInfo in pkgs) {
+                            val pkg = appInfo.packageName
+                            if (pkg != ctx.packageName && pkg !in settings.whitelist &&
+                                (appInfo.flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM) == 0) {
+                                try {
+                                    am.killBackgroundProcesses(pkg)
+                                    killed++
+                                } catch (_: Throwable) {}
+                            }
                         }
                     }
-                    } // end 3-pass trim
                     viewModel.wipeOwnCaches()
                     System.gc()
                     val after = ActivityManager.MemoryInfo().also { am.getMemoryInfo(it) }.availMem
@@ -519,7 +520,7 @@ fun ZeroCacheScreen(
                     val before = ActivityManager.MemoryInfo().also { am.getMemoryInfo(it) }.availMem
                     val pkgs = ctx.packageManager.getInstalledApplications(0)
                     var killed = 0
-                    repeat(3) { for (appInfo in pkgs) {
+                    for (appInfo in pkgs) {
                         val pkg = appInfo.packageName
                         if (pkg != ctx.packageName && pkg !in settings.whitelist) {
                             try {
@@ -528,7 +529,6 @@ fun ZeroCacheScreen(
                             } catch (_: Throwable) {}
                         }
                     }
-                    } // end 3-pass trim
                     viewModel.wipeOwnCaches()
                     viewModel.nukeAllCaches()
                     System.gc()
@@ -567,7 +567,7 @@ fun ZeroCacheScreen(
                                 Text("Silent Background Clean (No Popups)", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = Color.White)
                                 Text(
                                     if (silentOnly)
-                                        "ON: Cleans silently via notification & RAM/Shizuku without opening App Info tabs."
+                                        "ON: Cleans silently in background & via notification without opening App Info tabs."
                                     else
                                         "OFF: Accessibility auto-opens App Info to click Clear Cache on apps > 20 MB.",
                                     fontSize = 11.sp,
@@ -585,8 +585,7 @@ fun ZeroCacheScreen(
                         Spacer(Modifier.height(10.dp))
                         Button(
                             onClick = {
-                                } // end 3-pass trim
-                    viewModel.wipeOwnCaches()
+                                viewModel.wipeOwnCaches()
                                 viewModel.nukeAllCaches()
                             },
                             enabled = !isPurging,
