@@ -184,7 +184,7 @@ class CachePurgeOrchestrator(
             )
             _lastReport.value = report
             Log.i(TAG, report.summary())
-            report
+            return report
         } finally {
             purgeMutex.unlock()
         }

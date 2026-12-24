@@ -355,7 +355,7 @@ class CacheAccessibilityService : AccessibilityService() {
         if (!windowHasCacheWord) return
         val okNode = findAll(
             root,
-            { nodeTextOrDesc(it).lowercase(Locale.ROOT) in CONFIRM_BUTTON_LABELS && !isForbidden(it) },
+            { nodeTextOrDesc(it).lowercase(Locale.ROOT) in setOf("ok", "confirm", "clear", "delete", "yes", "done") && !isForbidden(it) },
             limit = 1
         ).firstOrNull() ?: return
         Log.i(TAG, "confirming cache-clear dialog")
@@ -471,7 +471,7 @@ class CacheAccessibilityService : AccessibilityService() {
     private fun showOverlay(text: String) {
         mainHandler.post {
             if (overlayRoot != null) {
-                overlayDetail?.text = text
+                overlayDetail?.setText(text)
                 return@post
             }
             val wm = getSystemService(WINDOW_SERVICE) as? WindowManager ?: return@post
@@ -496,18 +496,18 @@ class CacheAccessibilityService : AccessibilityService() {
                 setOnClickListener { requestCancel() }
             }
             val title = TextView(this).apply {
-                text = "ZeroCache Guard — clearing caches"
+                setText("ZeroCache Guard — clearing caches")
                 setTextColor(Color.parseColor("#39D98A"))
                 textSize = 13f
                 typeface = Typeface.DEFAULT_BOLD
             }
             val detail = TextView(this).apply {
-                text = text
+                setText(text)
                 setTextColor(Color.WHITE)
                 textSize = 12f
             }
             val hint = TextView(this).apply {
-                text = "Tap to stop"
+                setText("Tap to stop")
                 setTextColor(Color.parseColor("#8899AA"))
                 textSize = 10f
             }
@@ -719,7 +719,7 @@ class CacheAccessibilityService : AccessibilityService() {
             "reset_app", "factory_reset", "delete_app", "erase"
         )
 
-        val CONFIRM_BUTTON_LABELS = setOf(
+        val setOf("ok", "confirm", "clear", "delete", "yes", "done") = setOf(
             "ok", "okay", "confirm", "yes", "确定", "確定", "はい", "예", "да",
             "si", "sí", "oui", "tamam", "हाँ", "हां", "đồng ý", "ตกลง"
         )
