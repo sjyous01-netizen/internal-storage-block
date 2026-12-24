@@ -152,7 +152,7 @@ class StorageScanner(
         try {
             val uuid: UUID = storageManager!!.getUuidForPath(dataDir)
             totalBytes = storageManager.getTotalBytes(uuid)
-            freeBytes = storageManager.getFreeBytes(uuid)
+            freeBytes = dataDir.usableSpace
             allocatableBytes = try {
                 storageManager.getAllocatableBytes(uuid)
             } catch (t: Throwable) {
