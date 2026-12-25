@@ -675,6 +675,9 @@ fun ZeroCacheScreen(
                                                 .take(10)
                                                 .map { Triple(it.label, it.packageName, it.cacheBytes) }
                                         }
+                                                .take(10)
+                                                .map { Triple(it.label, it.packageName, it.cacheBytes) }
+                                        }
                                                 .take(8)
                                                 .map { it.label to it.packageName }
                                         }
