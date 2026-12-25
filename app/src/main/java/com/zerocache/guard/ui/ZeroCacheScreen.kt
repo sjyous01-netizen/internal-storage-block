@@ -665,7 +665,7 @@ fun ZeroCacheScreen(
                                         lastAnimSummary = null
                                         val am = ctx.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
                                         val targets = snapshot.packages.filter {
-                                            !it.isSelf && it.packageName !in settings.whitelist && it.cacheBytes > 20L * 1024L * 1024L
+                                            !it.isSelf && it.packageName !in settings.whitelist && it.cacheBytes > 5L * 1024L * 1024L
                                         }.sortedByDescending { it.cacheBytes }
 
                                         val listToShow = if (targets.isNotEmpty()) {

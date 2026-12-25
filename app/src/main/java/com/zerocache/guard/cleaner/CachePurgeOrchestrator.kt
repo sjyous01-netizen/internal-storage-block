@@ -168,7 +168,7 @@ class CachePurgeOrchestrator(
                 messages += "accessibility engine accepted $accepted/${targets.size} packages"
             } else {
                 messages += "No engine available: start Shizuku (ADB) or enable the accessibility cleaner"
-                postEngineMissingNotification()
+                // disabled shizuku alert
             }
 
             val report = PurgeReport(
@@ -190,7 +190,7 @@ class CachePurgeOrchestrator(
         }
     }
 
-    private fun postEngineMissingNotification() {
+    private fun // disabled shizuku alert {
         val launchIntent = context.packageManager.getLaunchIntentForPackage(context.packageName)
         val contentIntent = launchIntent?.let {
             PendingIntent.getActivity(

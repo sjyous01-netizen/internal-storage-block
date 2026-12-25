@@ -54,8 +54,6 @@ android {
             versionNameSuffix = "-debug"
         }
         release {
-            // Minification stays OFF: the Shizuku user service class is loaded
-            // reflectively by the Shizuku server from this APK's dex, and R8
             // renaming would break that contract. Keep rules are still provided
             // in proguard-rules.pro for users who enable shrinking themselves.
             isMinifyEnabled = false
@@ -123,9 +121,6 @@ dependencies {
     // Preferences (whitelist + thresholds + RAM budget)
     implementation(libs.androidx.datastore.preferences)
 
-    // Shizuku (ADB / shell-uid privileged execution, no root required)
-    implementation(libs.shizuku.api)
-    implementation(libs.shizuku.provider)
 
     // Coil — configured with disk cache disabled (see ZeroCacheApp.newImageLoader)
     implementation(libs.coil.compose)
