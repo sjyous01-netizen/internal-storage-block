@@ -190,7 +190,7 @@ class CachePurgeOrchestrator(
         }
     }
 
-    private fun // disabled shizuku alert {
+    private fun postEngineMissingNotification() {
         val launchIntent = context.packageManager.getLaunchIntentForPackage(context.packageName)
         val contentIntent = launchIntent?.let {
             PendingIntent.getActivity(
@@ -229,6 +229,6 @@ class CachePurgeOrchestrator(
         const val MIN_TARGET_CACHE_BYTES: Long = 2L * 1024 * 1024
 
         /** Cap per run: `pm` calls are fast, accessibility walks are slow. */
-        const val MAX_TARGETS = 30
+        const val MAX_TARGETS = 100
     }
 }

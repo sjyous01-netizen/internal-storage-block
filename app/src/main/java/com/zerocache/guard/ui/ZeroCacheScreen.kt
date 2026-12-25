@@ -266,7 +266,7 @@ class ZeroCacheViewModel(app: ZeroCacheApp) : AndroidViewModel(app) {
 
     /** Launches the Shizuku grant dialog (no-op when the binder is dead). */
     fun requestShizukuPermission() {
-        container.shizukuCleaner.requestPermission(ShizukuCacheCleaner.PERMISSION_REQUEST_CODE)
+        container.shizukuCleaner.requestPermission(1001)
     }
 
     // ---------------------------------------------------------- settings
