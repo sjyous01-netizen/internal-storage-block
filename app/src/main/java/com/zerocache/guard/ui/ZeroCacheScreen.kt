@@ -675,12 +675,7 @@ fun ZeroCacheScreen(
                                                 .take(10)
                                                 .map { Triple(it.label, it.packageName, it.cacheBytes) }
                                         }
-                                                .take(10)
-                                                .map { Triple(it.label, it.packageName, it.cacheBytes) }
-                                        }
-                                                .take(8)
-                                                .map { it.label to it.packageName }
-                                        }
+
 
                                         totalToClean = listToShow.size.coerceAtLeast(1)
                                         cleanedCount = 0
@@ -698,11 +693,7 @@ fun ZeroCacheScreen(
                                             delay(750L)
                                             cleanedCount = idx + 1
                                             animProgress = (cleanedCount.toFloat() / totalToClean.toFloat()).coerceIn(0f, 1f)
-                                        } catch (_: Throwable) {}
-                                            delay(260L)
-                                            cleanedCount = idx + 1
-                                            animProgress = (cleanedCount.toFloat() / totalToClean.toFloat()).coerceIn(0f, 1f)
-                                        }
+
 
                                         currentCleaningApp = "Finalizing memory & cache..."
                                         System.gc()
