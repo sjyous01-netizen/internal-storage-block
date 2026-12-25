@@ -696,7 +696,7 @@ fun ZeroCacheScreen(
 
                                         currentCleaningApp = "Finalizing memory & cache..."
                                         System.gc()
-                                        delay(300L)
+                                        delay(650L)
                                         viewModel.refreshSnapshot()
                                         lastAnimSummary = "Cleaned ${listToShow.size} apps silently without leaving the app!"
                                         isAnimCleaning = false
