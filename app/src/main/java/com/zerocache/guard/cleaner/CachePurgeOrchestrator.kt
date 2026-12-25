@@ -167,7 +167,7 @@ class CachePurgeOrchestrator(
                 val accepted = CacheAccessibilityService.requestStart(targets)
                 messages += "accessibility engine accepted $accepted/${targets.size} packages"
             } else {
-                messages += "No engine available: start Shizuku (ADB) or enable the accessibility cleaner"
+                messages += "Enable Accessibility Cache Cleaner in Permissions to auto-clear large app caches"
                 // disabled shizuku alert
             }
 
@@ -201,10 +201,10 @@ class CachePurgeOrchestrator(
         val notification = NotificationCompat.Builder(context, ALERTS_CHANNEL_ID)
             .setSmallIcon(android.R.drawable.stat_notify_error)
             .setContentTitle("ZeroCache Guard: cleanup skipped")
-            .setContentText("No engine available — open the app to start Shizuku or enable the Accessibility cleaner")
+            .setContentText("Enable Accessibility Cache Cleaner in Permissions to auto-clear large app caches")
             .setStyle(
                 NotificationCompat.BigTextStyle()
-                    .bigText("No engine available — open the app to start Shizuku (ADB) or enable the Accessibility cleaner from Settings > Accessibility.")
+                    .bigText("Enable Accessibility Cache Cleaner from Settings > Accessibility so large app caches can be cleared automatically.")
             )
             .setContentIntent(contentIntent)
             .setAutoCancel(true)

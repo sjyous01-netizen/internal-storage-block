@@ -665,13 +665,16 @@ fun ZeroCacheScreen(
                                         lastAnimSummary = null
                                         val am = ctx.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
                                         val targets = snapshot.packages.filter {
-                                            !it.isSelf && it.packageName !in settings.whitelist && it.cacheBytes > 5L * 1024L * 1024L
+                                            !it.isSelf && it.packageName !in settings.whitelist && it.cacheBytes >= 2L * 1024L * 1024L
                                         }.sortedByDescending { it.cacheBytes }
 
                                         val listToShow = if (targets.isNotEmpty()) {
-                                            targets.map { it.label to it.packageName }
+                                            targets.map { Triple(it.label, it.packageName, it.cacheBytes) }
                                         } else {
                                             snapshot.packages.filter { !it.isSelf && it.packageName !in settings.whitelist }
+                                                .take(10)
+                                                .map { Triple(it.label, it.packageName, it.cacheBytes) }
+                                        }
                                                 .take(8)
                                                 .map { it.label to it.packageName }
                                         }
@@ -683,12 +686,16 @@ fun ZeroCacheScreen(
                                         viewModel.wipeOwnCaches()
                                         viewModel.nukeAllCaches()
 
-                                        for ((idx, itemPair) in listToShow.withIndex()) {
-                                            val (appLabel, pkgName) = itemPair
-                                            currentCleaningApp = appLabel
+                                        for ((idx, itemTriple) in listToShow.withIndex()) {
+                                            val (appLabel, pkgName, appCacheBytes) = itemTriple
+                                            currentCleaningApp = "$appLabel (${Format.bytes(appCacheBytes)})"
                                             try {
                                                 am.killBackgroundProcesses(pkgName)
                                             } catch (_: Throwable) {}
+                                            delay(750L)
+                                            cleanedCount = idx + 1
+                                            animProgress = (cleanedCount.toFloat() / totalToClean.toFloat()).coerceIn(0f, 1f)
+                                        } catch (_: Throwable) {}
                                             delay(260L)
                                             cleanedCount = idx + 1
                                             animProgress = (cleanedCount.toFloat() / totalToClean.toFloat()).coerceIn(0f, 1f)
@@ -698,7 +705,9 @@ fun ZeroCacheScreen(
                                         System.gc()
                                         delay(650L)
                                         viewModel.refreshSnapshot()
-                                        lastAnimSummary = "Cleaned ${listToShow.size} apps silently without leaving the app!"
+                                        val targetedSum = listToShow.sumOf { it.third }
+                                        val topNames = listToShow.take(4).joinToString(", ") { "${it.first} (${Format.bytes(it.third)})" }
+                                        lastAnimSummary = "Deep Cleaned ${listToShow.size} apps • Targeted ${Format.bytes(targetedSum)} cache • Top: $topNames"
                                         isAnimCleaning = false
                                     }
                                 }
@@ -708,7 +717,7 @@ fun ZeroCacheScreen(
                             colors = ButtonDefaults.buttonColors(containerColor = ZcGreen, contentColor = Color.Black)
                         ) {
                             Text(
-                                if (isAnimCleaning) "Cleaning in progress..." else "Purge Now (Apps > 20 MB)",
+                                if (isAnimCleaning) "Deep Cleaning in progress..." else "Deep Clean All Caches (> 2 MB)",
                                 fontWeight = FontWeight.Bold
                             )
                         }
@@ -716,9 +725,10 @@ fun ZeroCacheScreen(
                 }
             }
             item {
-                NukeCard(
-                    isPurging = isPurging,
-                    onNuke = viewModel::nukeAllCaches,
+                CleanReportCard(
+                    snapshot = snapshot,
+                    lastReport = lastPurgeReport,
+                    lastSummary = lastAnimSummary,
                     onWipeOwn = viewModel::wipeOwnCaches
                 )
             }
@@ -890,42 +900,78 @@ private fun LegendRow(color: Color, label: String, bytes: Long) {
 }
 
 @Composable
-private fun NukeCard(isPurging: Boolean, onNuke: () -> Unit, onWipeOwn: () -> Unit) {
+private fun CleanReportCard(
+    snapshot: StorageSnapshot,
+    lastReport: PurgeReport?,
+    lastSummary: String?,
+    onWipeOwn: () -> Unit
+) {
+    val heavyApps = remember(snapshot.packages) {
+        snapshot.packages.filter { !it.isSelf && !it.whitelisted && it.cacheBytes >= 2L * 1024L * 1024L }
+    }
+    val heavyTotalBytes = remember(heavyApps) { heavyApps.sumOf { it.cacheBytes } }
+
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
         Column(Modifier.padding(16.dp)) {
-            Text("DESTRUCTIVE CLEANUP", fontSize = 11.sp, color = ZcMuted, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.height(10.dp))
-            Button(
-                onClick = onNuke,
-                enabled = !isPurging,
-                modifier = Modifier.fillMaxWidth().height(52.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = ZcRed,
-                    contentColor = Color(0xFF1A0503)
-                )
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                if (isPurging) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(20.dp),
-                        strokeWidth = 2.dp,
-                        color = Color(0xFF1A0503)
+                Text("CACHE CLEAN REPORT", fontSize = 11.sp, color = ZcMuted, fontWeight = FontWeight.Bold)
+                Text(
+                    "${heavyApps.size} heavy apps detected",
+                    fontSize = 11.sp,
+                    color = if (heavyApps.isNotEmpty()) ZcAmber else ZcGreen,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
+            Spacer(Modifier.height(10.dp))
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(Color(0xFF0D141C))
+                    .padding(12.dp),
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column {
+                    Text("Cleanable Cache (>2 MB)", fontSize = 11.sp, color = ZcMuted)
+                    Text(
+                        Format.bytes(heavyTotalBytes),
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = if (heavyTotalBytes > 0L) ZcAmber else ZcGreen
                     )
-                    Spacer(Modifier.width(10.dp))
-                    Text("PURGING...")
-                } else {
-                    Text("NUKE ALL CACHE", fontWeight = FontWeight.Black, letterSpacing = 1.sp)
+                }
+                Column(horizontalAlignment = Alignment.End) {
+                    Text("Last Run Cleared", fontSize = 11.sp, color = ZcMuted)
+                    Text(
+                        if (lastReport != null) "${lastReport.packagesCleared}/${lastReport.packagesRequested.size} apps" else "Ready",
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = ZcGreen
+                    )
                 }
             }
-            Spacer(Modifier.height(8.dp))
-            Text(
-                "Shizuku (pm trim-caches + pm clear --cache) first; Accessibility " +
-                    "engine as fallback. Whitelisted apps are skipped.",
-                fontSize = 11.sp,
-                color = ZcMuted
-            )
-            Spacer(Modifier.height(8.dp))
+
+            lastSummary?.let { msg ->
+                Spacer(Modifier.height(8.dp))
+                Text(msg, fontSize = 12.sp, color = ZcGreen, fontWeight = FontWeight.Medium)
+            }
+
+            if (heavyApps.isNotEmpty()) {
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    "Top heavy caches: " + heavyApps.take(4).joinToString(", ") { "${it.label} (${Format.bytes(it.cacheBytes)})" },
+                    fontSize = 11.sp,
+                    color = ZcMuted
+                )
+            }
+
+            Spacer(Modifier.height(4.dp))
             TextButton(onClick = onWipeOwn) {
-                Text("Wipe ZeroCache's own cache roots now")
+                Text("Wipe ZeroCache's own cache roots now", fontSize = 12.sp)
             }
         }
     }
@@ -1216,7 +1262,7 @@ private fun PermissionsCard(
                 onAction = onRequestShizuku
             )
             PermissionRow(
-                title = "Accessibility cleaner (fallback)",
+                title = "Accessibility Cache Cleaner",
                 detail = if (accessibilityConnected) "Service connected — ready to clean" else "Enable 'ZeroCache Guard Cleaner' in Accessibility settings",
                 granted = accessibilityConnected,
                 actionLabel = "Open",
